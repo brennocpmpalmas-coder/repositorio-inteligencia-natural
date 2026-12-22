@@ -328,6 +328,8 @@
   .links-ouvir a:hover{transform:translateY(-2px)}
   .links-ouvir a.spotify{background:#1DB954}
   .links-ouvir a.youtube{background:#FF0000}
+  .audio-player{width:100%;margin-top:12px}
+  .audio-badge{display:inline-block;margin-top:8px;font-family:var(--maquina);font-size:.78rem;font-weight:700;color:var(--cor);border:1.5px solid var(--cor);border-radius:99px;padding:3px 10px}
   .outro{
     margin-top:14px;width:100%;border:1.5px solid var(--borda);cursor:pointer;font-family:Georgia,serif;
     font-weight:700;font-size:1rem;color:var(--tinta);background:var(--cartao);
@@ -457,6 +459,7 @@
       </div>
       <div id="d-ouvir-bloco" style="display:none">
         <h4>Ouvir</h4>
+        <audio id="d-audio" class="audio-player" controls preload="metadata" style="display:none"></audio>
         <div class="links-ouvir">
           <a class="spotify" id="d-spotify" href="#" target="_blank" rel="noopener">Ouvir no Spotify ↗</a>
           <a class="youtube" id="d-youtube" href="#" target="_blank" rel="noopener">Ouvir no YouTube ↗</a>
@@ -521,6 +524,12 @@
       - texto: (só para textos) o texto integral, em HTML. É o que aparece
         na visão de leitura dentro do app. Se ainda não tiver o texto,
         deixe "" e a leitura mostra que a transcrição completa entra depois.
+      - audio: (só para Pensamento Livre) o arquivo de áudio da transcrição,
+        como caminho dentro do repositório, ex.: audio: "audios/pensamento-livre/nome.mp3".
+        Nunca embutir o áudio em base64: o arquivo fica na pasta audios/ do
+        repositório e o app toca o MP3 com o player embutido. MP3 64 kbps mono
+        basta para voz; áudio de WhatsApp (.opus) não toca no Safari/iPhone,
+        então converter para MP3 antes: ffmpeg -i entrada.opus -ac 1 -b:a 64k saida.mp3.
       - drive: (só para música) o link do arquivo no Drive. As obras de
         arte não usam mais link: a imagem vai embutida no campo imagem.
         Textos não usam link externo: eles abrem dentro do app.
@@ -529,7 +538,10 @@
         e o app mostra o espaço reservado elegante com a inicial da obra.
       - sub: a sub-área dentro da pasta, ex.: sub: "Impressionismo".
         Sem sub-área, deixe "". Novas sub-áreas entram sozinhas quando
-        um item novo trouxer um valor novo aqui.
+        um item novo trouxer um valor novo aqui. "Pensamento Livre" é uma
+        sub-área fixa de Textos (transcrições dos áudios do Clóvis de Barros
+        Filho): aparece mesmo vazia; cada item leva areas: ["Textos"],
+        sub: "Pensamento Livre", o texto integral em "texto" e o áudio em "audio".
    3. Salve o arquivo. Pronto: o item já aparece na galeria, na busca,
       no filtro por área, no museu e no botão "Me inspire". Não precisa
       mexer em mais nada.
@@ -860,17 +872,22 @@ function renderAreas(){
   $("btn-expandir").addEventListener("click", () => {
     AREAS.forEach(a => areasAbertas.add(a.nome));
     ITENS.forEach(it => { if (it.sub) subsAbertos.add(it.areas[0] + "|" + it.sub); });
+    Object.entries(SUBS_FIXAS).forEach(([ar, ss]) => ss.forEach(s => subsAbertos.add(ar + "|" + s)));
     renderConteudo();
   });
   $("btn-recolher").addEventListener("click", () => {
     areasAbertas.clear(); subsAbertos.clear(); renderConteudo();
   });
 }
+/* Sub-áreas que aparecem mesmo sem nenhum item — hoje só "Pensamento Livre",
+   a sub-aba de Textos com as transcrições dos áudios do Clóvis de Barros Filho. */
+const SUBS_FIXAS = { "Textos": ["Pensamento Livre"] };
 function subsDe(area){
   const vistos = [];
   ITENS.forEach(it => {
     if (it.areas.includes(area) && it.sub && !vistos.includes(it.sub)) vistos.push(it.sub);
   });
+  (SUBS_FIXAS[area] || []).forEach(s => { if (!vistos.includes(s)) vistos.push(s); });
   return vistos;
 }
 function itensBusca(){
@@ -885,6 +902,7 @@ function itensBusca(){
 function cartaoHTML(it, idx){
   const area = it.areas[0];
   const acao = ehArte(it) ? "Ampliar" : "Ver detalhe";
+  const audio = it.audio ? `<span class="audio-badge">▶ Áudio em anexo</span>` : "";
   const tags = it.tags.length
     ? `<div class="tags">${it.tags.slice(0, 4).map(t => `<span class="tag">${t}</span>`).join("")}${it.tags.length > 4 ? `<span class="tag">+${it.tags.length - 4}</span>` : ""}</div>`
     : "";
@@ -897,6 +915,7 @@ function cartaoHTML(it, idx){
       <p class="meta">${metaDe(it)}</p>
       <p>${it.desc}</p>
       ${tags}
+      ${audio}
       <span class="ver-mais">${acao}</span>
     </div>
   </article>`;
@@ -1005,6 +1024,10 @@ function renderCorpoArea(sec, nome){
 function renderCorpoSub(div, nome, s){
   const corpo = div.querySelector(".sub-corpo");
   const lista = itensBusca().filter(it => it.areas.includes(nome) && it.sub === s);
+  if (nome === "Textos" && s === "Pensamento Livre" && lista.length === 0 && !textoBusca.trim()) {
+    corpo.innerHTML = `<p class="aviso-area">Nada aqui ainda — os áudios do Clóvis de Barros Filho que o Brenno enviar serão transcritos e entram aqui: cada um com a transcrição completa e o áudio em anexo, para ouvir dentro do app.</p>`;
+    return;
+  }
   corpo.innerHTML = corpoItensHTML(nome, s, lista);
   bindItens(corpo, lista);
 }
@@ -1065,7 +1088,9 @@ function abrirDetalhe(idx){
   if (it.notas) { nb.style.display = ""; $("d-notas").textContent = it.notas; }
   else nb.style.display = "none";
   const ob = $("d-ouvir-bloco");
-  if (it.spotify || it.youtube) {
+  const au = $("d-audio");
+  if (it.audio) { au.style.display = ""; au.src = it.audio; } else { au.style.display = "none"; au.removeAttribute("src"); }
+  if (it.spotify || it.youtube || it.audio) {
     ob.style.display = "";
     const sp = $("d-spotify"), yt = $("d-youtube");
     if (it.spotify) { sp.style.display = ""; sp.href = it.spotify; } else sp.style.display = "none";
@@ -1083,6 +1108,8 @@ function abrirDetalhe(idx){
 }
 
 function fecharDetalhe(){
+  const au = $("d-audio");
+  if (au) au.pause();
   modal.classList.remove("aberto");
   document.body.style.overflow = "";
 }
