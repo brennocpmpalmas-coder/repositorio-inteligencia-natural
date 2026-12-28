@@ -339,6 +339,49 @@
   }
   .outro:hover{transform:translateY(-2px);box-shadow:var(--sombra-hover)}
 
+  /* ---------- três modos de leitura (livro / editorial / fragmentos) ---------- */
+  .progresso-leitura{position:fixed;top:0;left:0;right:0;z-index:55;height:4px;background:rgba(0,0,0,.12);display:none}
+  .progresso-leitura span{display:block;height:100%;width:0;background:var(--arco-iris);background-size:160% 100%;transition:width .15s linear}
+  .modos-leitura{display:flex;gap:6px;margin:0 0 12px}
+  .modos-leitura button{flex:1;border:1.5px solid var(--borda);background:var(--cartao);color:var(--tinta-suave);font-family:var(--maquina);font-weight:700;font-size:.85rem;padding:9px 4px;border-radius:99px;cursor:pointer;transition:var(--transicao)}
+  .modos-leitura button.ativo{background:var(--tinta);color:var(--papel-claro);border-color:var(--tinta)}
+  .sumario{background:#fff6dd;border:1px solid var(--borda);border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:.95rem}
+  .sumario h5{font-size:.75rem;letter-spacing:1.2px;text-transform:uppercase;color:var(--tinta-suave);margin:0 0 8px}
+  .sumario ol{margin:0;padding-left:20px}
+  .sumario li{margin-bottom:4px}
+  .sumario a{color:var(--tinta);text-decoration:none;border-bottom:1px dotted var(--borda)}
+  .sumario a:hover{color:var(--laranja)}
+  .leitura.modo-livro p:first-of-type::first-letter{font-size:2.6em;float:left;line-height:.85;padding:4px 8px 0 0;font-weight:700;color:var(--tinta)}
+  .leitura.modo-livro .sec-titulo{font-size:1.15rem;margin:1.6em 0 .5em;padding-top:1em;border-top:1px solid var(--borda)}
+  .leitura.modo-livro .sec-titulo .num{color:var(--laranja);font-family:var(--maquina);margin-right:8px}
+  .leitura.modo-editorial{font-size:1.1rem}
+  .leitura.modo-editorial .sec-titulo{font-size:1.35rem;margin:1.4em 0 .6em;line-height:1.2}
+  .leitura.modo-editorial .sec-titulo .num{display:block;font-family:var(--maquina);font-size:.8rem;letter-spacing:2px;color:var(--laranja);margin-bottom:4px}
+  .leitura.modo-editorial .lead{font-size:1.18rem;line-height:1.7;color:#3d2f1d}
+  .leitura.modo-editorial blockquote.pull{border-left:0;border-top:3px solid var(--laranja);border-bottom:3px solid var(--laranja);margin:1.4em 0;padding:16px 4px;font-size:1.25rem;line-height:1.5;font-style:italic;color:var(--tinta)}
+  .leitura .refs{font-size:.92rem;color:#6d5636}
+  .leitura .refs p{margin-bottom:.5em}
+  .frag-lista{display:flex;flex-direction:column;gap:12px}
+  .frag-card{background:#fffdf4;border:1px solid var(--borda);border-radius:12px;padding:14px 16px;cursor:pointer;transition:var(--transicao)}
+  .frag-card:hover{box-shadow:var(--sombra-hover);transform:translateY(-1px)}
+  .frag-card h5{margin:0 0 6px;font-size:1.02rem;color:var(--tinta)}
+  .frag-card h5 .num{color:var(--laranja);font-family:var(--maquina);margin-right:6px}
+  .frag-card .frag-resumo{margin:0;color:#5d4630;font-size:.98rem}
+  .frag-card .frag-corpo{display:none;margin-top:10px}
+  .frag-card.aberto .frag-corpo{display:block}
+  .frag-card .frag-corpo p{margin:0 0 .8em}
+  .frag-card .frag-mais{font-family:var(--maquina);font-size:.8rem;color:var(--laranja);margin-top:8px}
+  .frag-citacao{background:#fff6dd;border-left:4px solid var(--laranja);border-radius:0 12px 12px 0;padding:14px 16px;font-style:italic;color:#6d5636}
+  .frag-citacao p{margin:0}
+  .frag-filtro{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  .frag-filtro button{border:1px solid var(--borda);background:var(--cartao);color:var(--tinta-suave);font-family:var(--maquina);font-size:.8rem;padding:5px 11px;border-radius:99px;cursor:pointer}
+  .frag-filtro button.ativo{background:var(--tinta);color:var(--papel-claro);border-color:var(--tinta)}
+  .nav-texto{display:flex;align-items:center;gap:10px;margin-top:14px}
+  .nav-texto .nav-btn{flex:1;border:1.5px solid var(--borda);background:var(--cartao);color:var(--tinta);font-family:Georgia,serif;font-weight:700;font-size:.95rem;padding:11px;border-radius:99px;cursor:pointer;transition:var(--transicao)}
+  .nav-texto .nav-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:var(--sombra-hover)}
+  .nav-texto .nav-btn:disabled{opacity:.4;cursor:default}
+  .nav-texto .nav-pos{font-family:var(--maquina);font-size:.8rem;color:var(--tinta-suave);white-space:nowrap}
+
   /* ---------- lightbox / museu virtual ---------- */
   .lightbox{
     position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;
@@ -435,6 +478,7 @@
 
 <!-- detalhe do item (textos e música) -->
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="d-titulo">
+  <div class="progresso-leitura" id="d-progresso"><span></span></div>
   <div class="painel">
     <div class="faixa" id="d-faixa" style="position:relative">
       <button class="fechar" id="fechar" type="button" aria-label="Fechar">✕</button>
@@ -457,6 +501,12 @@
       <div id="d-leitura-bloco" style="display:none">
         <h4>Ler</h4>
         <p class="meta" id="d-leitura-meta" style="margin-bottom:10px"></p>
+        <div class="modos-leitura" id="d-modos" style="display:none">
+          <button type="button" data-modo="livro">Livro</button>
+          <button type="button" data-modo="editorial">Editorial</button>
+          <button type="button" data-modo="fragmentos">Fragmentos</button>
+        </div>
+        <div class="sumario" id="d-sumario" style="display:none"></div>
         <div class="leitura" id="d-leitura"></div>
       </div>
       <div id="d-notas-bloco" style="display:none">
@@ -474,6 +524,11 @@
       <h4>Etiquetas</h4>
       <div class="tags" id="d-tags"></div>
       <a class="btn-drive" id="d-drive" href="#" target="_blank" rel="noopener" style="display:none">Abrir no Drive ↗</a>
+      <div class="nav-texto" id="d-nav-texto" style="display:none">
+        <button class="nav-btn" id="btn-texto-anterior" type="button">‹ Anterior</button>
+        <span class="nav-pos" id="d-nav-pos"></span>
+        <button class="nav-btn" id="btn-texto-proximo" type="button">Próximo ›</button>
+      </div>
       <button class="outro" id="btn-outro" type="button">✦ Sortear outro item</button>
     </div>
   </div>
@@ -1177,6 +1232,7 @@ function bindItens(corpo, lista){
 function abrirDetalhe(idx){
   const it = ITENS[idx];
   if (!it) return;
+  detalheIdx = idx;
   const area = it.areas[0];
   const faixa = $("d-faixa");
   faixa.style.setProperty("--cor", corDaArea(area));
@@ -1193,16 +1249,33 @@ function abrirDetalhe(idx){
   if (it.porque) { pb.style.display = ""; $("d-porque").textContent = it.porque; }
   else pb.style.display = "none";
   const lb = $("d-leitura-bloco");
-  if (it.texto && !it.texto.startsWith("[[LEITURA:")) {
+  const real = it.texto && !it.texto.startsWith("[[LEITURA:");
+  if (real) {
     lb.style.display = "";
     const palavras = it.texto.replace(/<[^>]+>/g, " ").trim().split(/\s+/).length;
     $("d-leitura-meta").textContent = `Texto integral · ≈ ${palavras.toLocaleString("pt-BR")} palavras · ~${Math.max(1, Math.round(palavras / 200))} min de leitura`;
-    $("d-leitura").innerHTML = it.texto;
+    $("d-modos").style.display = "";
+    renderLeitura();
+    const lista = listaTexto(area);
+    const pos = lista.findIndex(x => x.i === idx);
+    $("d-nav-texto").style.display = "";
+    $("d-nav-pos").textContent = `Texto ${pos + 1} de ${lista.length}`;
+    $("btn-texto-anterior").disabled = lista.length < 2;
+    $("btn-texto-proximo").disabled = lista.length < 2;
   } else if (it.texto) {
     lb.style.display = "";
     $("d-leitura-meta").textContent = "Texto integral";
+    $("d-leitura").className = "leitura";
     $("d-leitura").innerHTML = `<p class="aviso">A transcrição completa entra depois — o campo já está pronto para receber o texto integral.</p>`;
-  } else lb.style.display = "none";
+    $("d-modos").style.display = "none";
+    $("d-sumario").style.display = "none";
+    $("d-nav-texto").style.display = "none";
+  } else {
+    lb.style.display = "none";
+    $("d-modos").style.display = "none";
+    $("d-sumario").style.display = "none";
+    $("d-nav-texto").style.display = "none";
+  }
   const nb = $("d-notas-bloco");
   if (it.notas) { nb.style.display = ""; $("d-notas").textContent = it.notas; }
   else nb.style.display = "none";
@@ -1224,13 +1297,169 @@ function abrirDetalhe(idx){
   $("btn-outro").onclick = () => sortear(idx);
   modal.classList.add("aberto");
   document.body.style.overflow = "hidden";
+  painelEl.scrollTop = 0;
+  atualizarProgresso();
 }
+
+/* ---------- três modos de leitura (livro / editorial / fragmentos) ----------
+   O conteúdo NÃO é reescrito: o mesmo texto é apresentado de três formas.
+   A estrutura é determinística e controlada por código: o parser abaixo
+   classifica os blocos do campo `texto` em seções, parágrafos, citações
+   e referências — nada é redesenhado por IA a cada interação. */
+let detalheIdx = -1;
+let modoLeitura = "livro";
+try { modoLeitura = localStorage.getItem("repo-modo-leitura") || "livro"; } catch (e) {}
+if (!["livro", "editorial", "fragmentos"].includes(modoLeitura)) modoLeitura = "livro";
+const painelEl = document.querySelector(".painel");
+
+function esc(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function stripTags(h){ const d = document.createElement("div"); d.innerHTML = h; return (d.textContent || "").replace(/\s+/g, " ").trim(); }
+
+/* Classifica o HTML do campo `texto` em seções e blocos.
+   Regras determinísticas:
+   - <h4> abre uma nova seção; o título que contém "Fontes" marca a seção de referências.
+   - <h3>/<h5> viram subtítulos dentro da seção.
+   - <p> com <br> é verso (poesia); <p> cuja citação entre “ ” cobre mais de 60%
+     do texto é citação; o resto é parágrafo. <ul>/<ol>/<table>/<hr> passam crus. */
+function parseTexto(html){
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const secoes = [];
+  let cur = { titulo: "", refs: false, blocos: [] };
+  const flush = () => { if (cur.blocos.length || cur.titulo) secoes.push(cur); cur = { titulo: "", refs: false, blocos: [] }; };
+  doc.body.childNodes.forEach(n => {
+    if (n.nodeType !== 1) return;
+    const tag = n.tagName.toLowerCase();
+    if (tag === "h4") { flush(); cur.titulo = n.textContent.trim(); cur.refs = /fontes/i.test(cur.titulo); }
+    else if (tag === "h3" || tag === "h5") { cur.blocos.push({ tipo: "subtitulo", html: n.outerHTML }); }
+    else if (tag === "p") {
+      const txt = n.textContent.trim();
+      const ehVerso = n.querySelector("br") !== null;
+      const m = txt.match(/^“([\s\S]*?)”/);
+      const ehCitacao = !ehVerso && !!m && m[1].length > txt.length * 0.6;
+      cur.blocos.push({ tipo: ehVerso ? "verso" : ehCitacao ? "citacao" : "paragrafo", html: n.outerHTML });
+    }
+    else { cur.blocos.push({ tipo: "bloco", html: n.outerHTML }); }
+  });
+  flush();
+  return secoes;
+}
+
+function citacaoInner(html){ return html.replace(/^<p[^>]*>/, "").replace(/<\/p>\s*$/, ""); }
+
+function blocoHTML(b, modo, lead){
+  if (b.tipo === "citacao") return `<blockquote class="pull">${citacaoInner(b.html)}</blockquote>`;
+  if (b.tipo === "paragrafo" && lead) return b.html.replace(/<p(\s[^>]*)?>/, `<p class="lead"$1>`);
+  return b.html;
+}
+
+function secHTML(s, i, modo, ctx){
+  let inner = "";
+  if (s.titulo) inner += `<h4 class="sec-titulo" id="sec-${i}"><span class="num">${modo === "editorial" ? "Seção " + (i + 1) : (i + 1) + "."}</span>${esc(s.titulo)}</h4>`;
+  else inner += `<div id="sec-${i}"></div>`;
+  inner += s.blocos.map(b => {
+    const lead = modo === "editorial" && !ctx.leadUsado && b.tipo === "paragrafo";
+    if (lead) ctx.leadUsado = true;
+    return blocoHTML(b, modo, lead);
+  }).join("");
+  return s.refs ? `<div class="refs">${inner}</div>` : inner;
+}
+
+function fragmentosHTML(secoes){
+  let h = `<div class="frag-filtro"><button type="button" data-filtro="todos" class="ativo">Todos</button>` +
+    secoes.map((s, i) => `<button type="button" data-filtro="sec-${i}">${esc(s.titulo || "Introdução")}</button>`).join("") + `</div><div class="frag-lista">`;
+  secoes.forEach((s, i) => {
+    const paras = s.blocos.filter(b => b.tipo === "paragrafo" || b.tipo === "verso");
+    const resumo = paras[0] ? stripTags(paras[0].html).slice(0, 160) + "…" : "";
+    const corpo = s.blocos.filter(b => b.tipo !== "citacao").map(b => b.html).join("");
+    h += `<article class="frag-card" data-sec="sec-${i}"><h5><span class="num">${i + 1}</span>${esc(s.titulo || "Introdução")}</h5><p class="frag-resumo">${esc(resumo)}</p><div class="frag-corpo">${corpo}</div><div class="frag-mais">${s.blocos.length} trecho${s.blocos.length === 1 ? "" : "s"} · tocar para ler</div></article>`;
+    s.blocos.filter(b => b.tipo === "citacao").forEach(c => {
+      h += `<div class="frag-citacao" data-sec="sec-${i}"><p>${citacaoInner(c.html)}</p></div>`;
+    });
+  });
+  return h + `</div>`;
+}
+
+function renderLeitura(){
+  const it = ITENS[detalheIdx];
+  if (!it || !it.texto || it.texto.startsWith("[[LEITURA:")) return;
+  const secoes = parseTexto(it.texto);
+  const alvo = $("d-leitura");
+  alvo.className = "leitura modo-" + modoLeitura;
+  if (modoLeitura === "fragmentos") alvo.innerHTML = fragmentosHTML(secoes);
+  else {
+    const ctx = { leadUsado: false };
+    alvo.innerHTML = secoes.map((s, i) => secHTML(s, i, modoLeitura, ctx)).join("");
+  }
+  const sum = $("d-sumario");
+  const comTitulo = secoes.map((s, i) => ({ s, i })).filter(x => x.s.titulo);
+  if (modoLeitura === "livro" && comTitulo.length > 1) {
+    sum.style.display = "";
+    sum.innerHTML = `<h5>Sumário</h5><ol>` + comTitulo.map(x => `<li><a href="#sec-${x.i}" data-sec="sec-${x.i}">${esc(x.s.titulo)}</a></li>`).join("") + `</ol>`;
+  } else sum.style.display = "none";
+}
+
+function setModoLeitura(m){
+  modoLeitura = m;
+  try { localStorage.setItem("repo-modo-leitura", m); } catch (e) {}
+  document.querySelectorAll("#d-modos button").forEach(b => b.classList.toggle("ativo", b.dataset.modo === m));
+  renderLeitura();
+}
+
+/* Textos da mesma área, em ordem, para a navegação anterior/próximo. */
+function listaTexto(area){
+  return ITENS.map((it, i) => ({ it, i })).filter(x => x.it.areas[0] === area && x.it.texto && !x.it.texto.startsWith("[[LEITURA:"));
+}
+function navegarTexto(dir){
+  const it = ITENS[detalheIdx];
+  if (!it) return;
+  const lista = listaTexto(it.areas[0]);
+  const pos = lista.findIndex(x => x.i === detalheIdx);
+  if (pos < 0 || lista.length < 2) return;
+  abrirDetalhe(lista[(pos + dir + lista.length) % lista.length].i);
+}
+
+function atualizarProgresso(){
+  const bar = $("d-progresso");
+  if (!modal.classList.contains("aberto") || $("d-leitura-bloco").style.display === "none") { bar.style.display = "none"; return; }
+  bar.style.display = "";
+  const max = painelEl.scrollHeight - painelEl.clientHeight;
+  bar.firstElementChild.style.width = (max > 0 ? (painelEl.scrollTop / max) * 100 : 0) + "%";
+}
+
+document.querySelectorAll("#d-modos button").forEach(b => {
+  b.classList.toggle("ativo", b.dataset.modo === modoLeitura);
+  b.addEventListener("click", () => setModoLeitura(b.dataset.modo));
+});
+$("btn-texto-anterior").addEventListener("click", () => navegarTexto(-1));
+$("btn-texto-proximo").addEventListener("click", () => navegarTexto(1));
+painelEl.addEventListener("scroll", atualizarProgresso);
+$("d-sumario").addEventListener("click", e => {
+  const a = e.target.closest("a[data-sec]");
+  if (!a) return;
+  e.preventDefault();
+  const sec = document.getElementById(a.dataset.sec);
+  if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+$("d-leitura").addEventListener("click", e => {
+  const fb = e.target.closest(".frag-filtro button");
+  if (fb) {
+    document.querySelectorAll(".frag-filtro button").forEach(b => b.classList.toggle("ativo", b === fb));
+    const f = fb.dataset.filtro;
+    document.querySelectorAll("#d-leitura .frag-card, #d-leitura .frag-citacao").forEach(c => {
+      c.style.display = (f === "todos" || c.dataset.sec === f) ? "" : "none";
+    });
+    return;
+  }
+  const card = e.target.closest(".frag-card");
+  if (card) card.classList.toggle("aberto");
+});
 
 function fecharDetalhe(){
   const au = $("d-audio");
   if (au) au.pause();
   modal.classList.remove("aberto");
   document.body.style.overflow = "";
+  $("d-progresso").style.display = "none";
 }
 
 function sortear(excluir){
