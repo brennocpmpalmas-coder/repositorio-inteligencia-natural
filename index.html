@@ -366,7 +366,7 @@
   .frag-card:hover{box-shadow:var(--sombra-hover);transform:translateY(-1px)}
   .frag-card h5{margin:0 0 6px;font-size:1.02rem;color:var(--tinta)}
   .frag-card h5 .num{color:var(--laranja);font-family:var(--maquina);margin-right:6px}
-  .frag-card .frag-resumo{margin:0;color:#5d4630;font-size:.98rem}
+  .frag-card .frag-gancho{margin:0;color:var(--tinta);font-size:1.06rem;font-weight:700;line-height:1.45}
   .frag-card .frag-corpo{display:none;margin-top:10px}
   .frag-card.aberto .frag-corpo{display:block}
   .frag-card .frag-corpo p{margin:0 0 .8em}
@@ -1364,14 +1364,48 @@ function secHTML(s, i, modo, ctx){
   return s.refs ? `<div class="refs">${inner}</div>` : inner;
 }
 
+/* Headline do fragmento: a frase-gancho da seção — uma provocação ou a ideia
+   mais interessante que o texto contém, como os 3 primeiros segundos de um
+   vídeo. Regra determinística, sem IA: pontua as frases da seção e escolhe
+   a melhor; em empate, a primeira do texto. Nunca corta frase no meio. */
+function ganchoSecao(s){
+  if (s.refs) return "";
+  const texto = s.blocos.filter(b => b.tipo === "paragrafo" || b.tipo === "verso").map(b => stripTags(b.html)).join(" ");
+  const frases = texto.split(/(?<=[.!?…]["”)]?)\s+(?=[A-ZÀ-Ú“"\(\d])/).map(f => f.trim().replace(/\s+/g, " ")).filter(Boolean);
+  const VERBOS = new Set(("é são foi foram era eram tem têm há pode podem deve devem faz fez diz disse está estão seja sejam existe existem significa mostra revela afirma defende argumenta propõe escreve escreveu nasce morre vive cria produz representa implica permite impede torna fica parece acontece ocorre surge aparece continua começa termina vê pensa acha acredita sabe quer precisa deixa leva traz dá ser estar ter haver ir vir ficar parecer dever poder saber querer fazer dizer " + "is are was were be been being has have had can could will would shall should may might must do does did say says said know knows think thinks see sees come comes go goes make makes take takes give gives find finds tell tells feel feels become becomes leave leaves mean means keep keeps let lets seem seems help helps show shows hear hears live lives believe believes bring brings write writes stand stands lose loses meet meets include includes change changes lead leads create creates speak speaks read reads love loves ask asks work works try tries call calls").split(" "));
+  const FORTES = ["nunca","jamais","ninguém","nada","nenhum","nenhuma","impossível","segredo","verdade","mentira","morte","poder","liberdade","dinheiro","deus","amor","ódio","guerra","sonho"];
+  const temVerbo = t => t.toLowerCase().split(/[\s,;:.!?()“”"«»—–-]+/).some(p => VERBOS.has(p));
+  let melhor = null, melhorNota = -1;
+  frases.forEach((t, idx) => {
+    if (t.length < 25 || t.length > 220) return;
+    if (/^\S+:/.test(t)) return;
+    if (/·/.test(t)) return;
+    if (!temVerbo(t)) return;
+    let nota = 0;
+    if (/[?]["”)]?$/.test(t)) nota += 5;
+    if (/[!]["”)]?$/.test(t)) nota += 4;
+    if (/[?!]/.test(t)) nota += 2;
+    if (/\b(mas|porém|contudo|no entanto|ao contrário)\b/i.test(t)) nota += 2;
+    const fortes = FORTES.filter(p => new RegExp("\\b" + p + "\\b", "i").test(t)).length;
+    nota += Math.min(fortes, 3) * 2;
+    if (t.length >= 40 && t.length <= 140) nota += 2;
+    if (t.length > 200) nota -= 2;
+    if (idx === 0) nota += 1;
+    if (nota > melhorNota) { melhorNota = nota; melhor = t; }
+  });
+  if (melhor) return melhor;
+  const primeira = frases.find(t => temVerbo(t) && t.length >= 25);
+  if (primeira) return primeira.length > 200 ? primeira.slice(0, 200).slice(0, primeira.slice(0, 200).lastIndexOf(" ")) + "…" : primeira;
+  return "";
+}
+
 function fragmentosHTML(secoes){
   let h = `<div class="frag-filtro"><button type="button" data-filtro="todos" class="ativo">Todos</button>` +
     secoes.map((s, i) => `<button type="button" data-filtro="sec-${i}">${esc(s.titulo || "Introdução")}</button>`).join("") + `</div><div class="frag-lista">`;
   secoes.forEach((s, i) => {
-    const paras = s.blocos.filter(b => b.tipo === "paragrafo" || b.tipo === "verso");
-    const resumo = paras[0] ? stripTags(paras[0].html).slice(0, 160) + "…" : "";
+    const gancho = ganchoSecao(s);
     const corpo = s.blocos.filter(b => b.tipo !== "citacao").map(b => b.html).join("");
-    h += `<article class="frag-card" data-sec="sec-${i}"><h5><span class="num">${i + 1}</span>${esc(s.titulo || "Introdução")}</h5><p class="frag-resumo">${esc(resumo)}</p><div class="frag-corpo">${corpo}</div><div class="frag-mais">${s.blocos.length} trecho${s.blocos.length === 1 ? "" : "s"} · tocar para ler</div></article>`;
+    h += `<article class="frag-card" data-sec="sec-${i}"><h5><span class="num">${i + 1}</span>${esc(s.titulo || "Introdução")}</h5>${gancho ? `<p class="frag-gancho">${esc(gancho)}</p>` : ""}<div class="frag-corpo">${corpo}</div><div class="frag-mais">${s.blocos.length} trecho${s.blocos.length === 1 ? "" : "s"} · tocar para ler</div></article>`;
     s.blocos.filter(b => b.tipo === "citacao").forEach(c => {
       h += `<div class="frag-citacao" data-sec="sec-${i}"><p>${citacaoInner(c.html)}</p></div>`;
     });
