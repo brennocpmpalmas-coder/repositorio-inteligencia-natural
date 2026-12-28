@@ -354,6 +354,22 @@
   .leitura.modo-livro p:first-of-type::first-letter{font-size:2.6em;float:left;line-height:.85;padding:4px 8px 0 0;font-weight:700;color:var(--tinta)}
   .leitura.modo-livro .sec-titulo{font-size:1.15rem;margin:1.6em 0 .5em;padding-top:1em;border-top:1px solid var(--borda)}
   .leitura.modo-livro .sec-titulo .num{color:var(--laranja);font-family:var(--maquina);margin-right:8px}
+  /* ---------- modo livro paginado, estilo Kindle ---------- */
+  .livro-viewport{position:relative;overflow:hidden;height:min(62vh,560px);min-height:360px;perspective:1200px}
+  .livro-colunas{height:100%;column-gap:0;column-fill:auto;will-change:transform}
+  .livro-colunas h3,.livro-colunas h4,.livro-colunas h5,.livro-colunas blockquote{break-inside:avoid}
+  .livro-colunas p{orphans:2;widows:2}
+  .livro-virada{position:absolute;inset:0;overflow:hidden;background:#fffdf4;backface-visibility:hidden;z-index:2}
+  .livro-virada.para-frente{transform-origin:left center;animation:virar-frente .45s ease-in forwards}
+  .livro-virada.para-tras{transform-origin:right center;animation:virar-tras .45s ease-in forwards}
+  @keyframes virar-frente{from{transform:rotateY(0)}to{transform:rotateY(-180deg)}}
+  @keyframes virar-tras{from{transform:rotateY(0)}to{transform:rotateY(180deg)}}
+  .livro-controles{display:flex;align-items:center;gap:10px;margin-top:14px}
+  .livro-controles button{flex:1;border:1.5px solid var(--borda);background:var(--cartao);color:var(--tinta);font-family:Georgia,serif;font-weight:700;font-size:.95rem;padding:10px;border-radius:99px;cursor:pointer;transition:var(--transicao)}
+  .livro-controles button:hover:not(:disabled){transform:translateY(-2px);box-shadow:var(--sombra-hover)}
+  .livro-controles button:disabled{opacity:.4;cursor:default}
+  .livro-paginas{font-family:var(--maquina);font-size:.85rem;color:var(--tinta-suave);white-space:nowrap}
+  @media (prefers-reduced-motion: reduce){.livro-virada{animation:none}}
   .leitura.modo-editorial{font-size:1.1rem}
   .leitura.modo-editorial .sec-titulo{font-size:1.35rem;margin:1.4em 0 .6em;line-height:1.2}
   .leitura.modo-editorial .sec-titulo .num{display:block;font-family:var(--maquina);font-size:.8rem;letter-spacing:2px;color:var(--laranja);margin-bottom:4px}
@@ -1420,7 +1436,11 @@ function renderLeitura(){
   const alvo = $("d-leitura");
   alvo.className = "leitura modo-" + modoLeitura;
   if (modoLeitura === "fragmentos") alvo.innerHTML = fragmentosHTML(secoes);
-  else {
+  else if (modoLeitura === "livro") {
+    const ctx = { leadUsado: false };
+    alvo.innerHTML = `<div class="livro-viewport" id="livro-viewport"><div class="livro-colunas" id="livro-colunas">` + secoes.map((s, i) => secHTML(s, i, modoLeitura, ctx)).join("") + `</div></div><div class="livro-controles"><button type="button" id="livro-anterior">‹ Anterior</button><span class="livro-paginas" id="livro-paginas"></span><button type="button" id="livro-proximo">Próxima ›</button></div>`;
+    requestAnimationFrame(montarLivro);
+  } else {
     const ctx = { leadUsado: false };
     alvo.innerHTML = secoes.map((s, i) => secHTML(s, i, modoLeitura, ctx)).join("");
   }
@@ -1436,7 +1456,105 @@ function setModoLeitura(m){
   modoLeitura = m;
   try { localStorage.setItem("repo-modo-leitura", m); } catch (e) {}
   document.querySelectorAll("#d-modos button").forEach(b => b.classList.toggle("ativo", b.dataset.modo === m));
+  if (m !== "livro") livroAtivo = false;
   renderLeitura();
+}
+
+/* ---------- modo livro paginado, estilo Kindle ----------
+   O texto é apresentado em colunas do tamanho da tela (column-fill: auto),
+   uma coluna por página, e a troca de página anima uma folha virando: a
+   camada da página que sai gira em 3D e revela a página que entra por baixo.
+   Nada do conteúdo é reescrito — a mesma estrutura determinística de seções. */
+let livroAtivo = false, livroPagina = 0, livroTotal = 1, livroLargura = 0, livroVirando = false, livroTentativas = 0;
+
+function montarLivro(){
+  if (modoLeitura !== "livro") { livroAtivo = false; return; }
+  const vp = $("livro-viewport"), colunas = $("livro-colunas");
+  if (!vp || !colunas) { livroAtivo = false; return; }
+  livroLargura = colunas.clientWidth;
+  if (livroLargura <= 0) {
+    if (++livroTentativas <= 3) { requestAnimationFrame(montarLivro); return; }
+    vp.style.height = "auto"; vp.style.overflow = "visible";
+    colunas.style.columnWidth = "auto";
+    livroAtivo = false; return;
+  }
+  livroTentativas = 0;
+  livroAtivo = true;
+  colunas.style.columnWidth = livroLargura + "px";
+  colunas.style.transform = "translateX(0px)";
+  livroTotal = Math.max(1, Math.round(colunas.scrollWidth / livroLargura));
+  livroPagina = 0;
+  livroVirando = false;
+  const ant = $("livro-anterior"), prox = $("livro-proximo");
+  if (ant) ant.onclick = () => irPaginaLivro(livroPagina - 1, -1);
+  if (prox) prox.onclick = () => irPaginaLivro(livroPagina + 1, 1);
+  atualizarControlesLivro();
+}
+
+function remediarLivro(){
+  if (!livroAtivo || modoLeitura !== "livro") return;
+  const colunas = $("livro-colunas");
+  if (!colunas) { livroAtivo = false; return; }
+  const novaLargura = colunas.clientWidth;
+  if (novaLargura <= 0) return;
+  livroLargura = novaLargura;
+  colunas.style.columnWidth = livroLargura + "px";
+  livroTotal = Math.max(1, Math.round(colunas.scrollWidth / livroLargura));
+  livroPagina = Math.max(0, Math.min(livroTotal - 1, livroPagina));
+  colunas.style.transform = "translateX(" + (-livroPagina * livroLargura) + "px)";
+  atualizarControlesLivro();
+}
+
+function atualizarControlesLivro(){
+  const rotulo = $("livro-paginas");
+  if (rotulo) rotulo.textContent = "Página " + (livroPagina + 1) + " de " + livroTotal;
+  const ant = $("livro-anterior"), prox = $("livro-proximo");
+  if (ant) ant.disabled = livroPagina <= 0;
+  if (prox) prox.disabled = livroPagina >= livroTotal - 1;
+  atualizarProgresso();
+}
+
+function irPaginaLivro(n, dir){
+  if (!livroAtivo || livroVirando) return;
+  n = Math.max(0, Math.min(livroTotal - 1, n));
+  if (n === livroPagina) return;
+  const saida = livroPagina;
+  const reduzido = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  livroPagina = n;
+  const colunas = $("livro-colunas");
+  if (!colunas) return;
+  if (reduzido) {
+    colunas.style.transition = "transform .3s ease";
+    colunas.style.transform = "translateX(" + (-n * livroLargura) + "px)";
+    setTimeout(() => { colunas.style.transition = ""; }, 350);
+  } else {
+    livroVirando = true;
+    const vp = $("livro-viewport");
+    const folha = document.createElement("div");
+    folha.className = "livro-virada " + (dir > 0 ? "para-frente" : "para-tras");
+    const copia = document.createElement("div");
+    copia.className = "livro-colunas";
+    copia.style.columnWidth = livroLargura + "px";
+    copia.innerHTML = colunas.innerHTML;
+    copia.querySelectorAll("[id]").forEach(el => el.removeAttribute("id"));
+    copia.style.transform = "translateX(" + (-saida * livroLargura) + "px)";
+    folha.appendChild(copia);
+    vp.appendChild(folha);
+    colunas.style.transform = "translateX(" + (-n * livroLargura) + "px)";
+    let feito = false;
+    const limpar = () => { if (feito) return; feito = true; folha.remove(); livroVirando = false; };
+    folha.addEventListener("animationend", limpar);
+    setTimeout(limpar, 600);
+  }
+  atualizarControlesLivro();
+}
+
+function irParaSecaoLivro(sec){
+  const colunas = $("livro-colunas");
+  if (!sec || !colunas || !livroAtivo) return;
+  const r = sec.getBoundingClientRect(), c = colunas.getBoundingClientRect();
+  const pagina = Math.max(0, Math.min(livroTotal - 1, Math.floor((r.left - c.left) / livroLargura)));
+  irPaginaLivro(pagina, pagina >= livroPagina ? 1 : -1);
 }
 
 /* Textos da mesma área, em ordem, para a navegação anterior/próximo. */
@@ -1456,6 +1574,10 @@ function atualizarProgresso(){
   const bar = $("d-progresso");
   if (!modal.classList.contains("aberto") || $("d-leitura-bloco").style.display === "none") { bar.style.display = "none"; return; }
   bar.style.display = "";
+  if (modoLeitura === "livro" && livroAtivo) {
+    bar.firstElementChild.style.width = ((livroPagina + 1) / livroTotal * 100) + "%";
+    return;
+  }
   const max = painelEl.scrollHeight - painelEl.clientHeight;
   bar.firstElementChild.style.width = (max > 0 ? (painelEl.scrollTop / max) * 100 : 0) + "%";
 }
@@ -1472,7 +1594,9 @@ $("d-sumario").addEventListener("click", e => {
   if (!a) return;
   e.preventDefault();
   const sec = document.getElementById(a.dataset.sec);
-  if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (!sec) return;
+  if (modoLeitura === "livro" && livroAtivo) irParaSecaoLivro(sec);
+  else sec.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 $("d-leitura").addEventListener("click", e => {
   const fb = e.target.closest(".frag-filtro button");
@@ -1488,9 +1612,51 @@ $("d-leitura").addEventListener("click", e => {
   if (card) card.classList.toggle("aberto");
 });
 
+/* ---------- modo livro: toque nas bordas, deslize, teclado, resize ---------- */
+let toqueX = null, toqueY = null, toqueNavegou = false;
+$("d-leitura").addEventListener("click", e => {
+  if (modoLeitura !== "livro" || !livroAtivo) return;
+  if (toqueNavegou) { toqueNavegou = false; return; }
+  if (e.target.closest("a,button")) return;
+  if (window.getSelection && window.getSelection().toString()) return;
+  const vp = $("livro-viewport");
+  if (!vp) return;
+  const r = vp.getBoundingClientRect();
+  const x = e.clientX - r.left;
+  if (x < r.width * 0.3) irPaginaLivro(livroPagina - 1, -1);
+  else if (x > r.width * 0.7) irPaginaLivro(livroPagina + 1, 1);
+});
+$("d-leitura").addEventListener("touchstart", e => {
+  if (modoLeitura !== "livro" || !livroAtivo) return;
+  const t = e.changedTouches[0];
+  toqueX = t.clientX; toqueY = t.clientY;
+}, { passive: true });
+$("d-leitura").addEventListener("touchend", e => {
+  if (modoLeitura !== "livro" || !livroAtivo || toqueX === null) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - toqueX, dy = t.clientY - toqueY;
+  toqueX = null; toqueY = null;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+    toqueNavegou = true;
+    irPaginaLivro(livroPagina + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+  }
+});
+document.addEventListener("keydown", e => {
+  if (modoLeitura !== "livro" || !livroAtivo || !modal.classList.contains("aberto")) return;
+  if (e.key === "ArrowRight") irPaginaLivro(livroPagina + 1, 1);
+  else if (e.key === "ArrowLeft") irPaginaLivro(livroPagina - 1, -1);
+});
+let livroResizeTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(livroResizeTimer);
+  livroResizeTimer = setTimeout(remediarLivro, 150);
+});
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => remediarLivro());
+
 function fecharDetalhe(){
   const au = $("d-audio");
   if (au) au.pause();
+  livroAtivo = false;
   modal.classList.remove("aberto");
   document.body.style.overflow = "";
   $("d-progresso").style.display = "none";
