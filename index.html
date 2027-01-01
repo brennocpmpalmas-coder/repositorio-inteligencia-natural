@@ -423,8 +423,9 @@
     box-shadow:0 2px 10px rgba(0,0,0,.3);transition:var(--transicao);
   }
   .lb-fechar:hover{transform:scale(1.1) rotate(90deg)}
-  .lb-palco{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:10px 18px;min-height:0}
-  .lb-quadro-wrap{transition:opacity .25s ease,transform .25s ease;max-width:660px;width:100%}
+  .lb-palco{overflow:auto;display:flex;padding:10px 18px;min-height:0}
+  .lb-rolagem{flex:1;overflow-y:auto;min-height:0}
+  .lb-quadro-wrap{margin:auto;transition:opacity .25s ease,transform .25s ease;max-width:660px;width:100%}
   .lb-quadro-wrap.trocando{opacity:0;transform:translateX(14px)}
   .lb-moldura{
     background:#fdf6e3;border:12px solid #6b4f2a;outline:2px solid #c9a86a;outline-offset:-2px;
@@ -567,6 +568,7 @@
     <span class="lb-contador" id="lb-contador"></span>
     <button class="lb-fechar" id="lb-fechar" type="button" aria-label="Fechar">✕</button>
   </div>
+  <div class="lb-rolagem">
   <div class="lb-palco" id="lb-palco">
     <div class="lb-quadro-wrap" id="lb-quadro-wrap">
       <div class="lb-moldura" id="lb-moldura" title="Toque para ampliar"></div>
@@ -589,6 +591,7 @@
     <button class="lb-btn" id="lb-img-anterior" type="button" style="display:none">‹ Imagem</button>
     <button class="lb-btn" id="lb-img-proxima" type="button" style="display:none">Imagem ›</button>
     <a class="lb-btn drive" id="lb-drive" href="#" target="_blank" rel="noopener">Abrir no Drive ↗</a>
+  </div>
   </div>
 </div>
 
