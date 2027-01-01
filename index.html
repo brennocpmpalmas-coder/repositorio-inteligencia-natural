@@ -423,13 +423,13 @@
     box-shadow:0 2px 10px rgba(0,0,0,.3);transition:var(--transicao);
   }
   .lb-fechar:hover{transform:scale(1.1) rotate(90deg)}
-  .lb-palco{overflow:auto;display:flex;padding:10px 18px;min-height:0}
+  .lb-palco{position:relative;overflow:auto;display:flex;padding:10px 18px;min-height:0}
   .lb-rolagem{flex:1;overflow-y:auto;min-height:0}
-  .lb-quadro-wrap{margin:auto;transition:opacity .25s ease,transform .25s ease;max-width:660px;width:100%}
+  .lb-quadro-wrap{position:relative;margin:auto;transition:opacity .25s ease,transform .25s ease;max-width:660px;width:100%}
   .lb-quadro-wrap.trocando{opacity:0;transform:translateX(14px)}
   .lb-moldura{
     background:#fdf6e3;border:12px solid #6b4f2a;outline:2px solid #c9a86a;outline-offset:-2px;
-    box-shadow:0 18px 44px rgba(0,0,0,.5);overflow:hidden;cursor:zoom-in;
+    box-shadow:0 18px 44px rgba(0,0,0,.5);overflow:hidden;cursor:pointer;
     transition:transform .25s ease;transform-origin:center center;
   }
   .lb-moldura .quadro{
@@ -440,6 +440,10 @@
   .lb-moldura .quadro .letra{font-size:4.2rem;color:rgba(255,255,255,.92);font-weight:700;line-height:1;text-shadow:0 2px 12px rgba(0,0,0,.2)}
   .lb-moldura .quadro .nome{font-size:1.05rem;color:rgba(255,255,255,.95);font-style:italic;line-height:1.4}
   .lb-moldura img{width:100%;display:block}
+  .lb-seta{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;background:rgba(43,30,14,.55);color:#fdf6e3;font-size:1.7rem;line-height:1;padding-bottom:3px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+  .lb-seta-esq{left:10px}
+  .lb-seta-dir{right:10px}
+  .lb-zoom-btn{position:absolute;top:8px;right:8px;z-index:2;width:40px;height:40px;border-radius:50%;border:0;cursor:pointer;background:rgba(43,30,14,.55);color:#fdf6e3;font-size:1.4rem;line-height:1;box-shadow:0 2px 10px rgba(0,0,0,.35)}
   .lb-info{padding:14px 22px 4px;text-align:center;max-width:660px;margin:0 auto}
   .lb-info h2{font-size:1.3rem;color:#fdf6e3;line-height:1.3}
   .lb-info .meta{font-style:italic;opacity:.8;margin-top:4px;font-size:.95rem}
@@ -571,8 +575,11 @@
   <div class="lb-rolagem">
   <div class="lb-palco" id="lb-palco">
     <div class="lb-quadro-wrap" id="lb-quadro-wrap">
-      <div class="lb-moldura" id="lb-moldura" title="Toque para ampliar"></div>
+      <div class="lb-moldura" id="lb-moldura" title="Toque para ver a próxima imagem"></div>
+      <button class="lb-zoom-btn" id="lb-zoom-btn" type="button" aria-label="Ampliar imagem">＋</button>
     </div>
+    <button class="lb-seta lb-seta-esq" id="lb-seta-esq" type="button" aria-label="Imagem anterior" style="display:none">‹</button>
+    <button class="lb-seta lb-seta-dir" id="lb-seta-dir" type="button" aria-label="Próxima imagem" style="display:none">›</button>
   </div>
   <div class="lb-info">
     <h2 id="lb-titulo"></h2>
@@ -1830,6 +1837,8 @@ function renderLb(troca){
     const temCarro = imgs.length > 1;
     $("lb-img-anterior").style.display = temCarro ? "" : "none";
     $("lb-img-proxima").style.display = temCarro ? "" : "none";
+    $("lb-seta-esq").style.display = temCarro ? "" : "none";
+    $("lb-seta-dir").style.display = temCarro ? "" : "none";
     $("lb-zoom-nivel").textContent = `${Math.round(lbZoom * 100)}%`;
     const dr = $("lb-drive");
     if (it.drive) { dr.style.display = ""; dr.href = it.drive; }
@@ -1875,7 +1884,27 @@ $("lb-img-proxima").addEventListener("click", () => navegarImg(1));
 $("lb-zoom-mais").addEventListener("click", () => setZoom(lbZoom + 0.5));
 $("lb-zoom-menos").addEventListener("click", () => setZoom(lbZoom - 0.5));
 $("lb-ajustar").addEventListener("click", () => setZoom(1));
-$("lb-moldura").addEventListener("click", () => setZoom(lbZoom === 1 ? 2 : 1));
+$("lb-seta-esq").addEventListener("click", e => { e.stopPropagation(); navegarImg(-1); });
+$("lb-seta-dir").addEventListener("click", e => { e.stopPropagation(); navegarImg(1); });
+$("lb-zoom-btn").addEventListener("click", e => { e.stopPropagation(); setZoom(lbZoom === 1 ? 2 : 1); });
+$("lb-moldura").addEventListener("click", () => {
+  if (imgsDe(lbLista[lbIdx]).length > 1) navegarImg(1);
+  else setZoom(lbZoom === 1 ? 2 : 1);
+});
+let toqueLbX = null, toqueLbY = null;
+$("lb-palco").addEventListener("touchstart", e => {
+  if (e.touches.length === 1) { toqueLbX = e.touches[0].clientX; toqueLbY = e.touches[0].clientY; }
+}, {passive:true});
+$("lb-palco").addEventListener("touchend", e => {
+  if (toqueLbX === null) return;
+  const dx = e.changedTouches[0].clientX - toqueLbX;
+  const dy = e.changedTouches[0].clientY - toqueLbY;
+  toqueLbX = null; toqueLbY = null;
+  if (lbZoom !== 1) return;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+    if (dx < 0) navegarImg(1); else navegarImg(-1);
+  }
+}, {passive:true});
 document.addEventListener("keydown", e => {
   if (lightbox.classList.contains("aberto")) {
     if (e.key === "Escape") fecharLightbox();
