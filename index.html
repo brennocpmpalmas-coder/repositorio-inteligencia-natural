@@ -423,13 +423,16 @@
     box-shadow:0 2px 10px rgba(0,0,0,.3);transition:var(--transicao);
   }
   .lb-fechar:hover{transform:scale(1.1) rotate(90deg)}
-  .lb-palco{position:relative;overflow:auto;display:flex;padding:10px 18px;min-height:0}
+  .lb-palco{position:relative;overflow:auto;display:flex;padding:10px 18px;min-height:0;touch-action:pan-y}
   .lb-rolagem{flex:1;overflow-y:auto;min-height:0}
-  .lb-quadro-wrap{position:relative;margin:auto;transition:opacity .25s ease,transform .25s ease;max-width:660px;width:100%}
+  .lb-quadro-wrap{position:relative;margin:auto;transition:opacity .25s ease,transform .25s ease;max-width:660px;width:100%;box-shadow:0 18px 44px rgba(0,0,0,.5)}
+  .lb-janela{overflow:hidden;transition:transform .25s ease;transform-origin:center center}
+  .lb-trilho{display:flex;transition:transform .25s ease}
+  .lb-trilho .lb-moldura{flex:none;width:100%}
   .lb-quadro-wrap.trocando{opacity:0;transform:translateX(14px)}
   .lb-moldura{
     background:#fdf6e3;border:12px solid #6b4f2a;outline:2px solid #c9a86a;outline-offset:-2px;
-    box-shadow:0 18px 44px rgba(0,0,0,.5);overflow:hidden;cursor:pointer;
+    overflow:hidden;cursor:pointer;
     transition:transform .25s ease;transform-origin:center center;
   }
   .lb-moldura .quadro{
@@ -575,7 +578,13 @@
   <div class="lb-rolagem">
   <div class="lb-palco" id="lb-palco">
     <div class="lb-quadro-wrap" id="lb-quadro-wrap">
-      <div class="lb-moldura" id="lb-moldura" title="Toque para ver a próxima imagem"></div>
+      <div class="lb-janela" id="lb-janela">
+        <div class="lb-trilho" id="lb-trilho">
+          <div class="lb-moldura"></div>
+          <div class="lb-moldura" id="lb-moldura" title="Toque para ver a próxima imagem"></div>
+          <div class="lb-moldura"></div>
+        </div>
+      </div>
       <button class="lb-zoom-btn" id="lb-zoom-btn" type="button" aria-label="Ampliar imagem">＋</button>
     </div>
     <button class="lb-seta lb-seta-esq" id="lb-seta-esq" type="button" aria-label="Imagem anterior" style="display:none">‹</button>
@@ -1810,6 +1819,9 @@ function abrirLightbox(idx, lista){
   document.body.style.overflow = "hidden";
 }
 
+function larguraTrilho(){ return $("lb-quadro-wrap").clientWidth; }
+function posTrilho(px){ $("lb-trilho").style.transform = `translateX(${px}px)`; }
+
 function renderLb(troca){
   const it = lbLista[lbIdx];
   if (!it) return;
@@ -1817,13 +1829,19 @@ function renderLb(troca){
   const wrap = $("lb-quadro-wrap");
   if (troca) { wrap.classList.add("trocando"); }
   setTimeout(() => {
-    const moldura = $("lb-moldura");
-    moldura.style.setProperty("--cor", corDaArea(area));
-    moldura.style.setProperty("--cor2", cor2DaArea(area));
+    const trilho = $("lb-trilho");
+    trilho.style.setProperty("--cor", corDaArea(area));
+    trilho.style.setProperty("--cor2", cor2DaArea(area));
     const imgs = imgsDe(it);
     if (lbImgIdx >= imgs.length) lbImgIdx = 0;
-    moldura.innerHTML = quadroHTML(it, true, imgs[lbImgIdx]);
-    moldura.style.transform = `scale(${lbZoom})`;
+    const slides = trilho.children;
+    slides[0].innerHTML = quadroHTML(it, true, imgs[(lbImgIdx - 1 + imgs.length) % imgs.length]);
+    slides[1].innerHTML = quadroHTML(it, true, imgs[lbImgIdx]);
+    slides[2].innerHTML = quadroHTML(it, true, imgs[(lbImgIdx + 1) % imgs.length]);
+    $("lb-janela").style.transform = `scale(${lbZoom})`;
+    trilho.style.transition = "none";
+    posTrilho(-larguraTrilho());
+    requestAnimationFrame(() => { trilho.style.transition = ""; });
     $("lb-titulo").textContent = it.titulo;
     $("lb-meta").textContent = [it.autor || "Autor sem registro", it.ano || "ano sem registro", it.onde || ""].filter(Boolean).join("  ·  ");
     $("lb-porque").textContent = it.porque || it.desc;
@@ -1861,14 +1879,20 @@ function navegar(dir){
 function navegarImg(dir){
   const imgs = imgsDe(lbLista[lbIdx]);
   if (imgs.length < 2) return;
-  lbImgIdx = (lbImgIdx + dir + imgs.length) % imgs.length;
-  lbZoom = 1;
-  renderLb(true);
+  const trilho = $("lb-trilho");
+  const L = larguraTrilho();
+  trilho.style.transition = "";
+  trilho.style.transform = `translateX(${dir > 0 ? -2 * L : 0}px)`;
+  setTimeout(() => {
+    lbImgIdx = (lbImgIdx + dir + imgs.length) % imgs.length;
+    lbZoom = 1;
+    renderLb(false);
+  }, 260);
 }
 
 function setZoom(z){
   lbZoom = Math.min(3, Math.max(1, z));
-  $("lb-moldura").style.transform = `scale(${lbZoom})`;
+  $("lb-janela").style.transform = `scale(${lbZoom})`;
   $("lb-zoom-nivel").textContent = `${Math.round(lbZoom * 100)}%`;
 }
 
@@ -1891,20 +1915,44 @@ $("lb-moldura").addEventListener("click", () => {
   if (imgsDe(lbLista[lbIdx]).length > 1) navegarImg(1);
   else setZoom(lbZoom === 1 ? 2 : 1);
 });
-let toqueLbX = null, toqueLbY = null;
-$("lb-palco").addEventListener("touchstart", e => {
-  if (e.touches.length === 1) { toqueLbX = e.touches[0].clientX; toqueLbY = e.touches[0].clientY; }
+let arrastoX = null, arrastoY = null, arrastando = false;
+const palcoLb = $("lb-palco");
+palcoLb.addEventListener("touchstart", e => {
+  if (e.touches.length !== 1 || lbZoom !== 1) return;
+  if (imgsDe(lbLista[lbIdx]).length < 2) return;
+  arrastoX = e.touches[0].clientX; arrastoY = e.touches[0].clientY; arrastando = false;
 }, {passive:true});
-$("lb-palco").addEventListener("touchend", e => {
-  if (toqueLbX === null) return;
-  const dx = e.changedTouches[0].clientX - toqueLbX;
-  const dy = e.changedTouches[0].clientY - toqueLbY;
-  toqueLbX = null; toqueLbY = null;
-  if (lbZoom !== 1) return;
-  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
-    if (dx < 0) navegarImg(1); else navegarImg(-1);
+palcoLb.addEventListener("touchmove", e => {
+  if (arrastoX === null) return;
+  const dx = e.touches[0].clientX - arrastoX;
+  const dy = e.touches[0].clientY - arrastoY;
+  if (!arrastando) {
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) { arrastando = true; $("lb-trilho").style.transition = "none"; }
+    else if (Math.abs(dy) > 12) { arrastoX = null; return; }
+    else return;
   }
+  $("lb-trilho").style.transform = `translateX(${-larguraTrilho() + dx}px)`;
 }, {passive:true});
+palcoLb.addEventListener("touchend", e => {
+  if (arrastoX === null) return;
+  const dx = e.changedTouches[0].clientX - arrastoX;
+  const L = larguraTrilho();
+  arrastoX = null; arrastoY = null;
+  if (!arrastando) return;
+  arrastando = false;
+  $("lb-trilho").style.transition = "";
+  if (dx < -L * 0.2) navegarImg(1);
+  else if (dx > L * 0.2) navegarImg(-1);
+  else $("lb-trilho").style.transform = `translateX(${-L}px)`;
+}, {passive:true});
+window.addEventListener("resize", () => {
+  if (lightbox.classList.contains("aberto")) {
+    const trilho = $("lb-trilho");
+    trilho.style.transition = "none";
+    posTrilho(-larguraTrilho());
+    requestAnimationFrame(() => { trilho.style.transition = ""; });
+  }
+});
 document.addEventListener("keydown", e => {
   if (lightbox.classList.contains("aberto")) {
     if (e.key === "Escape") fecharLightbox();
